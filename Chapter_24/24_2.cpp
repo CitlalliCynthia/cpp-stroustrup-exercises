@@ -15,17 +15,18 @@ function to be used by apply() that way.
 Matrix.h contains examples.
 */
 
-struct Triple_inplace {
+struct Triple_org {
     void operator()(int& x) const {
         x *= 3;
     }
 };
 
 struct Triple_copy {
-    int operator()(int x) const {
+    int operator()(int x) {
         return x * 3;
     }
 };
+
 
 struct Triple {
     int operator()(int& x) const {
@@ -43,8 +44,8 @@ int main() {
     Matrix<int> b = apply(Triple_copy(), a);
     std::cout << "apply(Triple_copy(), a) -> b: " << b << " (a remains the same: " << a << ")\n";
 
-    a.apply(Triple_inplace());
-    std::cout << "a.apply(Triple_inplace()) -> a: " << a << '\n';
+    a.apply(Triple_org());
+    std::cout << "a.apply(Triple_org()) -> a: " << a << '\n';
 
     a = Matrix<int>(init);
 
