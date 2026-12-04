@@ -12,7 +12,7 @@ triple() function for each and use each to triple the elements of an array { 1 2
 function to be used by apply() that way.
 */
 
-void triple_inplace(int& x) {
+void triple_org(int& x) {
     x *= 3;
 }
 
@@ -25,6 +25,7 @@ int triple(int& x) {
     return x;
 }
 
+
 int main() {
     int init[] = { 1, 2, 3, 4, 5 };
     Matrix<int> a(init);
@@ -34,8 +35,8 @@ int main() {
     Matrix<int> b = apply(triple_copy, a);
     std::cout << "apply(triple_copy, a) -> b: " << b << " (a remains the same: " << a << ")\n";
 
-    a.apply(triple_inplace);
-    std::cout << "a.apply(triple_inplace) -> a: " << a << '\n';
+    a.apply(triple_org);
+    std::cout << "a.apply(triple_org) -> a: " << a << '\n';
 
     a = Matrix<int>(init);
 
