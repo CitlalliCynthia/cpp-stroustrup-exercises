@@ -2,102 +2,156 @@
 #include "MatrixIO.h"
 #include <iostream>
 #include <stdexcept>
-#include <cmath>
-#include <algorithm>
-
-using Numeric_lib::Index;
+#include <random>
+#include <string>
 
 /*
 4. Get the Gaussian elimination program to work; that is, complete it, get it to
 compile, and test it with a simple example.
 */
 
-using Matrix = Numeric_lib::Matrix<double, 2>;
-using Vector = Numeric_lib::Matrix<double, 1>;
+using Numeric_lib::Index;
+typedef Numeric_lib::Matrix<double, 2> Matrix;
+typedef Numeric_lib::Matrix<double, 1> Vector;
 
-struct Elim_failure : std::runtime_error {
-    Elim_failure(Index i) : std::runtime_error("Elimination failure at row " + std::to_string(i)) {}
+Vector operator*(const Matrix& m, const Vector& u)
+{
+    const Index n = m.dim1();
+    Vector v(n);
+    for (Index i = 0; i < n; ++i) v(i) = dot_product(m[i], u);
+    return v;
+}
+
+int randint(int min, int max)
+{
+    static std::default_random_engine ran;
+    return std::uniform_int_distribution<>{min, max}(ran);
+}
+int randint(int max)
+{
+    return randint(0, max);
+}
+
+struct Elim_failure : public std::runtime_error {
+    Elim_failure(Index i)
+        : std::runtime_error("Elimination failure at row " + std::to_string(i)) {};
 };
 
-struct Back_subst_failure : std::runtime_error {
-    Back_subst_failure(Index i) : std::runtime_error("Back substitution failure at row " + std::to_string(i)) {}
+struct Back_subst_failure : public std::runtime_error {
+    Back_subst_failure(Index i)
+        : std::runtime_error("Back substitution failure at row " + std::to_string(i)) {};
 };
 
-void elim_with_partial_pivot(Matrix& A, Vector& b) {
+
+void elim_with_partial_pivot(Matrix& A, Vector& b)
+{
     const Index n = A.dim1();
-
     for (Index j = 0; j < n; ++j) {
         Index pivot_row = j;
-
-        for (Index k = j + 1; k < n; ++k) {
-            if (std::abs(A(k, j)) > std::abs(A(pivot_row, j))) {
-                pivot_row = k;
-            }
-        }
-
+        // look for a suitable pivot:
+        for (Index k = j + 1; k < n; ++k)
+            if (abs(A(k, j)) > abs(A(pivot_row, j))) pivot_row = k;
+        // swap the rows if we found a better pivot:
         if (pivot_row != j) {
             A.swap_rows(j, pivot_row);
             std::swap(b(j), b(pivot_row));
         }
-
+        // elimination:
         for (Index i = j + 1; i < n; ++i) {
             const double pivot = A(j, j);
-            if (pivot == 0) throw Elim_failure(j);
+            if (pivot == 0) throw std::runtime_error("can't solve: pivot==0");
             const double mult = A(i, j) / pivot;
-            A[i].slice(j) = Numeric_lib::scale_and_add(A[j].slice(j), -mult, A[i].slice(j));
+            A[i].slice(j) = scale_and_add(A[j].slice(j), -mult, A[i].slice(j));
             b(i) -= mult * b(j);
         }
     }
 }
 
-Vector back_substitution(const Matrix& A, const Vector& b) {
+void classical_elimination(Matrix& A, Vector& b)
+{
+    const Index n = A.dim1();
+    // traverse from 1st column to the next-to-last
+    // filling zeros into all elements under the diagonal:
+    for (Index j = 0; j < n - 1; ++j) {
+        const double pivot = A(j, j);
+        if (pivot == 0) throw Elim_failure(j);
+        // fill zeros into each element under the diagonal of the ith row:
+        for (Index i = j + 1; i < n; ++i) {
+            const double mult = A(i, j) / pivot;
+            A[i].slice(j) = scale_and_add(A[j].slice(j), -mult, A[i].slice(j));
+            b(i) -= mult * b(j); // make the corresponding change to b
+        }
+    }
+}
+
+Vector back_substitution(const Matrix& A, const Vector& b)
+{
     const Index n = A.dim1();
     Vector x(n);
-
-    for (Index i = n - 1; i >= 0; --i) {
-        double s = b(i) - Numeric_lib::dot_product(A[i].slice(i + 1), x.slice(i + 1));
-
-        if (double m = A(i, i)) {
+    for (Index i = n-1; i >= 0; --i) {
+        double s = b(i)-dot_product(A[i].slice(i + 1), x.slice(i + 1));
+        if (double m = A(i, i))
             x(i) = s / m;
-        }
-        else {
+        else
             throw Back_subst_failure(i);
-        }
     }
     return x;
 }
 
-Vector classical_gaussian_elimination(Matrix A, Vector b) {
-    elim_with_partial_pivot(A, b);
+Vector classical_gaussian_elimination(Matrix A, Vector b)
+{
+    classical_elimination(A, b);
     return back_substitution(A, b);
 }
 
-int main() {
-    try {
-        double a_init[3][3] = {
-            {  2,  1, -1 },
-            { -3, -1,  2 },
-            { -2,  1,  2 }
-        };
-        Matrix A(a_init);
+Matrix random_matrix(Index n) {
 
-        double b_init[3] = { 8, -11, -3 };
-        Vector b(b_init);
+    const double MAX = 100;
+    
+    Matrix a(n,n);
 
-        std::cout << "Matrix A:\n" << A << "\n\n";
-        std::cout << "Vector b: " << b << "\n\n";
-
-        Vector x = classical_gaussian_elimination(A, b);
-
-        std::cout << "Solution x: " << x << "\n";
-
-        std::cout << "Verification (A * x): { ";
-        for (Index i = 0; i < A.dim1(); ++i) {
-            std::cout << Numeric_lib::dot_product(A[i], x) << ' ';
+    for (Index i = 0; i < n; ++i) {
+        for (Index j = 0; j < n; ++j) {
+            a(i, j) = randint(MAX);
         }
-        std::cout << "}\n";
+    }
+
+    return a;
+}
+
+Vector random_vector(Index n) {
+
+    const double MAX = 100;
+
+    Vector a(n);
+
+    for (Index i = 0; i < n; ++i) {
+        a(i) = randint(MAX);
+    }
+
+    return a;
+}
+
+void solve_random_system(Index n)
+{
+    Matrix A = random_matrix(n); // see §24.7
+    Vector b = random_vector(n);
+    std::cout << "A = " << A << '\n';
+    std::cout << "b = " << b << '\n';
+    try {
+        Vector x = classical_gaussian_elimination(A, b);
+        std::cout << "classical elim solution is x = " << x << '\n';
+        Vector v = A * x;
+        std::cout << " A*x = " << v << '\n';
     }
     catch (const std::exception& e) {
-        std::cerr << "Error: " << e.what() << '\n';
+        std::cerr << e.what() << '\n';
     }
+}
+
+
+int main() {
+    Index n(2);
+    solve_random_system(n);
+    return 0;
 }
